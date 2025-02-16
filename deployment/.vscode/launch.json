@@ -1,0 +1,44 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "type": "lldb",
+            "request": "launch",
+            "name": "Debug executable 'deployment'",
+            "cargo": {
+                "args": [
+                    "build",
+                    "--bin=deployment",
+                    "--package=deployment"
+                ],
+                "filter": {
+                    "name": "deployment",
+                    "kind": "bin"
+                }
+            },
+            "args": [],
+            "cwd": "${workspaceFolder}",
+            "envFile": ".local.env"
+        },
+        {
+            "type": "lldb",
+            "request": "launch",
+            "name": "Debug unit tests in executable 'deployment'",
+            "cargo": {
+                "args": [
+                    "test",
+                    "--no-run",
+                    "--bin=deployment",
+                    "--package=deployment"
+                ],
+                "filter": {
+                    "name": "deployment",
+                    "kind": "bin"
+                }
+            },
+            "args": [],
+            "cwd": "${workspaceFolder}",
+            "envFile": ".local.env"
+        }
+    ]
+}

@@ -4,5 +4,6 @@
         "jnoortheen.nix-ide",
         "mkhl.direnv",
         "tamasfe.even-better-toml",
+        "vadimcn.vscode-lldb"
     ]
 }
