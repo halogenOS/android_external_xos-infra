@@ -1,11 +1,13 @@
 use std::env;
 use anyhow::Context;
 use hcloud_interface::servers;
-use log::{info};
 
 use clap::Parser;
-use hcloud::{apis::{configuration::Configuration, servers_api, ssh_keys_api}, models::{CreateServerRequest, CreateServerRequestPublicNet}};
-use structured_logger::{async_json::new_writer, unix_ms};
+use hcloud::{apis::{configuration::Configuration, ssh_keys_api::{self, CreateSshKeyParams, DeleteSshKeyParams}}, models::{CreateServerRequest, CreateServerRequestPublicNet, CreateSshKeyRequest}};
+use log::info;
+use rand_chacha::{rand_core::SeedableRng, ChaCha20Rng};
+use ssh_key::{rand_core::CryptoRng, PrivateKey};
+use structured_logger::async_json::new_writer;
 
 mod args;
 mod hcloud_interface;
@@ -36,6 +38,23 @@ async fn main() -> anyhow::Result<()> {
         .map(|ssh_key| ssh_key.name)
         .collect();
 
+    info!("Existing SSH keys: {ssh_keys:?}");
+
+    let mut chacha = ChaCha20Rng::seed_from_u64(rand::random());
+    info!("Generating SSH key");
+    let private_key = PrivateKey::random(&mut chacha, ssh_key::Algorithm::Ed25519)
+        .with_context(|| "unable to generate private key for SSH")?;
+    info!("{}", private_key.public_key().fingerprint(Default::default()).to_randomart(""));
+
+    info!("Creating SSH key, fingerprint {}", private_key.fingerprint(Default::default()).to_string());
+    let ssh_key_response = ssh_keys_api::create_ssh_key(hcloud_context.configuration, CreateSshKeyParams {
+        create_ssh_key_request: Some(CreateSshKeyRequest {
+            labels: None,
+            name: format!("autogen-{}", private_key.fingerprint(Default::default())),
+            public_key: private_key.public_key().to_openssh().with_context(|| "failed to encode generated SSH key")?
+        })
+    }).await?;
+
     let name = "example-server".to_string();
 
     servers::create_server(
@@ -45,7 +64,7 @@ async fn main() -> anyhow::Result<()> {
             server_type: SERVER_TYPE.to_string(),
             start_after_create: Some(true),
             image: IMAGE.to_string(),
-            ssh_keys: Some(ssh_keys.clone()),
+            ssh_keys: Some(vec![ssh_key_response.ssh_key.name.clone()]),
             location: Some(LOCATION.to_string()),
             public_net: Some(Box::new(CreateServerRequestPublicNet {
                 enable_ipv4: Some(false),
@@ -54,6 +73,11 @@ async fn main() -> anyhow::Result<()> {
             ..Default::default()
         }
     ).await?;
+
+    info!("Deleting generated SSH key {}", ssh_key_response.ssh_key.name);
+    ssh_keys_api::delete_ssh_key(hcloud_context.configuration, DeleteSshKeyParams {
+        id: ssh_key_response.ssh_key.id
+    }).await?;
 
     Ok(())
 }

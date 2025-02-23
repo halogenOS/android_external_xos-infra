@@ -13,3 +13,6 @@ strum_macros = "0.27"
 log = "0.4.25"
 thiserror = "2.0.11"
 anyhow = "1.0.95"
+ssh-key = { version = "0.6.7", features = ["ed25519", "alloc"] }
+rand_chacha = { version = "0.3.1", features = [] }
+rand = "0.9.0"
