@@ -1,13 +1,13 @@
 use std::env;
 use anyhow::Context;
+use chrono::DateTime;
 use hcloud_interface::servers;
 
 use clap::Parser;
 use hcloud::{apis::{configuration::Configuration, ssh_keys_api::{self, CreateSshKeyParams, DeleteSshKeyParams}}, models::{CreateServerRequest, CreateServerRequestPublicNet, CreateSshKeyRequest}};
-use log::info;
+use log::{info, kv::ToValue};
 use rand_chacha::{rand_core::SeedableRng, ChaCha20Rng};
-use ssh_key::{rand_core::CryptoRng, PrivateKey};
-use structured_logger::async_json::new_writer;
+use ssh_key::PrivateKey;
 
 mod args;
 mod hcloud_interface;
@@ -16,12 +16,33 @@ const SERVER_TYPE: &str = "cx22";
 const LOCATION: &str = "fsn1";
 const IMAGE: &str = "ubuntu-22.04";
 
+struct ConsoleWriter;
+
+impl structured_logger::Writer for ConsoleWriter {
+    fn write_log(&self, value: &std::collections::BTreeMap<log::kv::Key, log::kv::Value>) -> Result<(), std::io::Error> {
+        let message = value.get("message").to_value().to_string();
+        let level = value.get("level").to_value().to_string();
+        let timestamp = value.get("timestamp").to_value().to_i64().unwrap_or_default();
+        let time = DateTime::from_timestamp_millis(timestamp).unwrap();
+        eprintln!("{time} {level:5} {message}");
+        Ok(())
+    }
+}
+
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     let opt = args::Args::parse();
-    structured_logger::Builder::with_level(opt.log_level.clone().into())
-        .with_target_writer("*", new_writer(tokio::io::stdout()))
-        .init();
+    tracing_subscriber::fmt()
+        .with_max_level(opt.log_level.clone())
+        .finish();
+    let log_builder = structured_logger::Builder::with_level(opt.log_level.clone().into());
+    match opt.log_format {
+        args::LogFormat::Console => log_builder.with_target_writer("*", Box::new(ConsoleWriter {})),
+        args::LogFormat::JSON => log_builder.with_target_writer(
+            "*",
+            structured_logger::async_json::new_writer(tokio::io::stdout())
+        ),
+    }.init();
 
     let api_token = env::var("HCLOUD_API_TOKEN").context("Please specify HCLOUD_API_TOKEN")?;
 
