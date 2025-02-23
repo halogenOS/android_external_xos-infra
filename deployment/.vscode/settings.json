@@ -2,4 +2,6 @@
     "rust-analyzer.files.excludeDirs": [
         ".direnv"
     ],
+    // This path needs to be updated when the flake is updated.
+    "rust-analyzer.server.path": "/nix/store/z758rnbcsfdsg4mzkj4wgfv9zcinn715-rust-analyzer-2024-09-02/bin/rust-analyzer",
 }
