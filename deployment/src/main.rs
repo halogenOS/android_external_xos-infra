@@ -1,4 +1,4 @@
-use std::env;
+use std::{collections::HashMap, env};
 use anyhow::Context;
 use chrono::DateTime;
 use hcloud_interface::servers;
@@ -7,6 +7,7 @@ use clap::Parser;
 use hcloud::{apis::{configuration::Configuration, ssh_keys_api::{self, CreateSshKeyParams, DeleteSshKeyParams}}, models::{CreateServerRequest, CreateServerRequestPublicNet, CreateSshKeyRequest}};
 use log::{info, kv::ToValue};
 use rand_chacha::{rand_core::SeedableRng, ChaCha20Rng};
+use serde::{Deserialize, Serialize};
 use ssh_key::PrivateKey;
 
 mod args;
@@ -17,6 +18,29 @@ const LOCATION: &str = "fsn1";
 const IMAGE: &str = "ubuntu-22.04";
 
 struct ConsoleWriter;
+
+#[derive(Serialize, Deserialize, Debug)]
+struct HcloudServer {
+    name: String,
+    server_type: String,
+    location: String,
+    image: String,
+}
+
+#[derive(Serialize, Deserialize, Debug)]
+struct Hcloud {
+    servers: HashMap<String, HcloudServer>
+}
+
+#[derive(Serialize, Deserialize, Debug)]
+struct Resources {
+    hcloud: Hcloud
+}
+
+#[derive(Serialize, Deserialize, Debug)]
+struct ConfigurationDocument {
+    resources: Resources
+}
 
 impl structured_logger::Writer for ConsoleWriter {
     fn write_log(&self, value: &std::collections::BTreeMap<log::kv::Key, log::kv::Value>) -> Result<(), std::io::Error> {
@@ -101,4 +125,54 @@ async fn main() -> anyhow::Result<()> {
     }).await?;
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+
+    use handlebars::Handlebars;
+
+    use super::*;
+
+    #[test]
+    fn mustache_test() {
+        let reg = Handlebars::new();
+        let hcloud_test = HcloudServer {
+            name: "some_name".into(),
+            server_type: SERVER_TYPE.into(),
+            image: IMAGE.into(),
+            location: LOCATION.into()
+        };
+        println!(
+            "{}",
+            reg.render_template(
+                "{{name}}: {{server_type}}",
+                &hcloud_test
+            ).unwrap()
+        )
+    }
+
+    #[test]
+    fn parse_toml_test() {
+        let str = fs::read_to_string("examples/single_server.toml").unwrap();
+        println!("{:?}", toml::from_str::<ConfigurationDocument>(&str).unwrap())
+    }
+
+    #[test]
+    fn combine_toml_and_handlebars() {
+        let reg = Handlebars::new();
+        let str = fs::read_to_string("examples/single_server.toml").unwrap();
+        let conf = toml::from_str::<ConfigurationDocument>(&str).unwrap();
+        println!(
+            "{}",
+            reg.render_template(
+                &reg.render_template(
+                    "{{resources.hcloud.servers.example2.name}}: {{resources.hcloud.servers.example2.server_type}}",
+                    &conf
+                ).unwrap(),
+                &conf
+            ).unwrap()
+        )
+    }
 }

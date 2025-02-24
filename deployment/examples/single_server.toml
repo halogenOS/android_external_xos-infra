@@ -1,0 +1,11 @@
+[resources.hcloud.servers.example]
+name = "example"
+server_type = "cx22"
+location = "fsn1"
+image = "ubuntu-22.04"
+
+[resources.hcloud.servers.example2]
+name = "{{resources.hcloud.servers.example.name}}2"
+server_type = "cx22"
+location = "fsn1"
+image = "ubuntu-24.04"

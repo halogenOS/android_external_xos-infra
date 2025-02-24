@@ -19,3 +19,6 @@ ssh-key = { version = "0.6.7", features = ["ed25519", "alloc"] }
 rand_chacha = { version = "0.3.1", features = [] }
 rand = "0.9.0"
 chrono = "0.4.39"
+toml = "0.8.20"
+serde = { version = "1.0.218", features = ["derive", "alloc"] }
+handlebars = "6.3.1"
